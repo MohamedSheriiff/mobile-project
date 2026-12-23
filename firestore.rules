@@ -1,0 +1,87 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isValidCategory(category) {
+      return category in ['Workshop', 'Social', 'Career', 'Wellbeing'];
+    }
+
+    function isValidEventData(data) {
+      return data.title is string
+        && data.title.size() >= 4
+        && data.title.size() <= 120
+        && data.description is string
+        && data.description.size() >= 10
+        && data.description.size() <= 3000
+        && data.category is string
+        && isValidCategory(data.category)
+        && data.location is string
+        && data.location.size() >= 1
+        && data.location.size() <= 200
+        && data.startsAt is timestamp
+        && data.ownerId is string
+        && data.ownerName is string
+        && data.imageUrl is string
+        && data.imageUrl.size() <= 2000
+        && data.attendees is int
+        && data.attendees >= 0;
+    }
+
+    match /events/{eventId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && isValidEventData(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.attendees == 0
+        && request.resource.data.createdAt is timestamp;
+
+      allow update: if isOwner(resource.data.ownerId)
+        && isValidEventData(request.resource.data)
+        && request.resource.data.ownerId == resource.data.ownerId;
+
+      allow delete: if isOwner(resource.data.ownerId);
+
+      match /messages/{messageId} {
+        allow read: if signedIn();
+
+        allow create: if signedIn()
+          && exists(/databases/$(database)/documents/events/$(eventId))
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 120
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1200
+          && request.resource.data.createdAt is timestamp;
+
+        allow update: if isOwner(resource.data.uid)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1200;
+
+        allow delete: if isOwner(resource.data.uid);
+      }
+    }
+
+    match /users/{uid}/saved/{eventId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && (!('savedAt' in request.resource.data) || request.resource.data.savedAt is timestamp);
+    }
+
+    // Deny all other paths by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

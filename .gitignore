@@ -1,0 +1,17 @@
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+build/
+coverage/
+.idea/
+.vscode/
+android/local.properties
+android/key.properties
+*.jks
+*.keystore
+lib/firebase_options.dart
+google-services.json
+GoogleService-Info.plist
+.env
